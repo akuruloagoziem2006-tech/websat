@@ -69,3 +69,7 @@ function showError(container, err) {
   container.className = "error";
   container.textContent = `Could not load this page: ${err.message}. Refresh to try again.`;
 }
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js").catch((err) => console.warn("service worker:", err));
+}

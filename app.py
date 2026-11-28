@@ -35,3 +35,19 @@ def site_css():
 @app.get("/scorecard.js")
 def scorecard_js():
     return send_from_directory(PUBLIC, "scorecard.js")
+
+@app.get("/sw.js")
+def service_worker():
+    return send_from_directory(PUBLIC, "sw.js", mimetype="application/javascript")
+
+@app.get("/manifest.webmanifest")
+def web_manifest():
+    return send_from_directory(PUBLIC, "manifest.webmanifest", mimetype="application/manifest+json")
+
+@app.get("/icon-192.png")
+def icon_192():
+    return send_from_directory(PUBLIC, "icon-192.png")
+
+@app.get("/icon-512.png")
+def icon_512():
+    return send_from_directory(PUBLIC, "icon-512.png")
