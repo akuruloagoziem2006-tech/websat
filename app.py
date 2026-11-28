@@ -51,3 +51,7 @@ def icon_192():
 @app.get("/icon-512.png")
 def icon_512():
     return send_from_directory(PUBLIC, "icon-512.png")
+
+@app.get("/passes.html")
+def passes_page():
+    return send_from_directory(PUBLIC, "passes.html")

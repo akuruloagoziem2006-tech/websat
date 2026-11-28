@@ -9,9 +9,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
 
 from codec import *
 from news import fetch_headlines
-from db import init_schema, record_headlines, list_analyses, list_predictions, list_due_soon, list_comparisons, list_scorecard
+from db import init_schema, record_headlines, list_analyses, list_predictions, list_due_soon, list_comparisons, list_scorecard, list_passes
 from pipeline import run_analysis
-from cycle import daily_cycle
+from mission import fly_pass
 
 app = Flask(__name__)
 _schema_ready = False
@@ -100,6 +100,14 @@ def bin_endpoint():
             body += pack_str(name) + struct.pack(">IIII", c["confirmed"], c["contradicted"], c["inconclusive"], c["open"])
         return reply(OP_OK, body)
 
+    if opcode == OP_PASSES:
+        rows = list_passes(24, 300)
+        body = struct.pack(">H", len(rows))
+        for pid, started, source, status, new_items, ms, note in rows:
+            body += (struct.pack(">I", pid) + pack_str(started) + pack_str(source) + pack_str(status)
+                     + struct.pack(">HI", min(new_items, 65535), ms) + pack_str((note or "")[:300]))
+        return reply(OP_OK, body)
+
     return reply(OP_ERROR, pack_str("unknown opcode"), status=400)
 
 @app.get("/api/cron")
@@ -108,7 +116,7 @@ def cron():
     if not secret or request.headers.get("Authorization") != f"Bearer {secret}":
         return jsonify(error="unauthorized"), 401
     try:
-        return jsonify(daily_cycle())
+        return jsonify(fly_pass())
     except Exception as e:
         return jsonify(error=str(e)), 500
 

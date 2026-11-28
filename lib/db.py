@@ -48,14 +48,18 @@ CREATE TABLE IF NOT EXISTS seen_headlines (
 def init_schema():
     with cursor() as cur:
         cur.execute(SCHEMA)
+        cur.execute(PASSES_SCHEMA)
 
 def record_headlines(items):
+    new = 0
     with cursor() as cur:
         for title, link in items:
             cur.execute(
                 "INSERT INTO seen_headlines (title, link) VALUES (%s, %s) ON CONFLICT (title) DO NOTHING",
                 (title, link),
             )
+            new += cur.rowcount
+    return new
 
 def save_analysis(headlines, analysis):
     with cursor() as cur:
@@ -157,3 +161,44 @@ def list_scorecard():
                 counts[lvl][status] += n
     overall = {s: sum(counts[l][s] for l in LEVELS) for s in STATUSES}
     return [("overall", overall)] + [(l, counts[l]) for l in LEVELS]
+
+PASSES_SCHEMA = """
+CREATE TABLE IF NOT EXISTS passes (
+    id SERIAL PRIMARY KEY,
+    started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    source TEXT NOT NULL,
+    status TEXT NOT NULL,
+    seen INTEGER NOT NULL DEFAULT 0,
+    new_items INTEGER NOT NULL DEFAULT 0,
+    duration_ms INTEGER NOT NULL DEFAULT 0,
+    note TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS passes_started_idx ON passes (started_at);
+"""
+
+def record_pass(source, status, seen, new_items, duration_ms, note=""):
+    with cursor() as cur:
+        cur.execute(
+            "INSERT INTO passes (source, status, seen, new_items, duration_ms, note) "
+            "VALUES (%s, %s, %s, %s, %s, %s)",
+            (source, status, seen, new_items, duration_ms, note or ""),
+        )
+
+def list_passes(hours=24, limit=300):
+    with cursor() as cur:
+        cur.execute(
+            "SELECT id, started_at, source, status, new_items, duration_ms, note FROM passes "
+            "WHERE started_at > now() - make_interval(hours => %s) "
+            "ORDER BY started_at DESC LIMIT %s",
+            (hours, limit),
+        )
+        return [
+            (i, started.isoformat(timespec="seconds"), src, st, n, ms, note)
+            for i, started, src, st, n, ms, note in cur.fetchall()
+        ]
+
+def last_analysis_age_hours():
+    with cursor() as cur:
+        cur.execute("SELECT EXTRACT(EPOCH FROM (now() - MAX(created_at))) / 3600 FROM analyses")
+        value = cur.fetchone()[0]
+        return float(value) if value is not None else float("inf")

@@ -1,16 +1,19 @@
 import traceback
-from cycle import daily_cycle
 from db import init_schema
+from mission import fly_pass
 from notify import send
 
 if __name__ == "__main__":
     try:
         init_schema()
-        result = daily_cycle()
+        result = fly_pass()
         print(result, flush=True)
-        if "analysis_id" not in result:
-            send(f"WebSat daily run incomplete: {result}")
+        sources = result["sources"]
+        if sources and all(s["status"] == "failed" for s in sources):
+            send("WebSat pass failed: no source responded.")
+        if result.get("analysis_error"):
+            send(f"WebSat analysis failed: {result['analysis_error']}")
     except Exception as e:
         detail = "".join(traceback.format_exception_only(type(e), e)).strip()
-        send(f"WebSat daily run FAILED: {detail}")
+        send(f"WebSat pass FAILED: {detail}")
         raise

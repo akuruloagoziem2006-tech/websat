@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebSat passes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0b1120">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="WebSat">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="page">
+<header>
+  <a class="wordmark" href="/"><span class="planet-mark" aria-hidden="true"></span>WebSat</a>
+  <nav aria-label="Pages">
+    <a href="/">Analyses</a>
+    <a href="/predictions.html">Predictions</a>
+    <a href="/due.html">Due soon</a>
+    <a href="/compare.html">Compare</a>
+    <a href="/passes.html" aria-current="page">Passes</a>
+  </nav>
+</header>
+<main id="main" tabindex="-1">
+  <h1>Passes</h1>
+  <p class="lede">Each pass visits every source once and records what came back. Every dot below is a real pass.</p>
+  <div class="toolbar"><button id="refresh" type="button">Refresh</button></div>
+
+  <section aria-labelledby="ground-h">
+    <h2 id="ground-h" class="section-title">Ground track, last 24 hours</h2>
+    <div id="ground"></div>
+  </section>
+
+  <section aria-labelledby="sources-h">
+    <h2 id="sources-h" class="section-title">Sources</h2>
+    <div id="summary"></div>
+  </section>
+
+  <section aria-labelledby="log-h">
+    <h2 id="log-h" class="section-title">Pass log</h2>
+    <div id="log"></div>
+  </section>
+</main>
+</div>
+<script src="/client.js"></script>
+<script>
+const WINDOW_MS = 24 * 60 * 60 * 1000;
+const STATUS_WORD = { ok: "Reached", empty: "Empty", failed: "Failed" };
+
+function describe(p) {
+  if (p.status === "failed") return `Could not reach ${p.source}`;
+  if (p.status === "empty") return `${p.source} had no entries`;
+  return p.newItems
+    ? `${p.source}: ${p.newItems} new ${p.newItems === 1 ? "item" : "items"}`
+    : `${p.source}: nothing new`;
+}
+
+function renderGround(box, passes) {
+  box.replaceChildren();
+  box.className = "";
+  if (!passes.length) {
+    box.className = "empty";
+    box.textContent = "No passes in the last 24 hours. The next pass runs on the six-hour schedule.";
+    return;
+  }
+  const now = Date.now();
+  const sources = [...new Set(passes.map((p) => p.source))];
+  const ground = el("div", "ground");
+
+  for (const source of sources) {
+    const lane = el("div", "lane");
+    lane.append(el("span", "lane-name", source));
+    const track = el("div", "lane-track");
+    track.setAttribute("aria-hidden", "true");
+    for (const p of passes.filter((x) => x.source === source)) {
+      const age = now - Date.parse(p.at);
+      if (age < 0 || age > WINDOW_MS) continue;
+      const dot = el("span", "dot");
+      dot.dataset.status = p.status;
+      dot.style.setProperty("--share", 1 - age / WINDOW_MS);
+      track.append(dot);
+    }
+    lane.append(track);
+    ground.append(lane);
+  }
+
+  const axis = el("div", "axis-labels");
+  axis.append(el("span", "", "24 hours ago"), el("span", "", "12 hours ago"), el("span", "", "Now"));
+  ground.append(axis);
+  box.append(ground);
+}
+
+function renderSummary(box, passes) {
+  box.replaceChildren();
+  box.className = "";
+  if (!passes.length) {
+    box.className = "empty";
+    box.textContent = "No sources reported in the last 24 hours.";
+    return;
+  }
+  const bySource = new Map();
+  for (const p of passes) {
+    if (!bySource.has(p.source)) bySource.set(p.source, { last: p, count: 0, reached: 0, newItems: 0 });
+    const s = bySource.get(p.source);
+    s.count += 1;
+    if (p.status !== "failed") s.reached += 1;
+    s.newItems += p.newItems;
+  }
+
+  const table = el("table", "scorecard");
+  table.append(el("caption", "", "Passes in the last 24 hours, by source"));
+  const thead = el("thead");
+  const headRow = el("tr");
+  for (const label of ["Source", "Last pass", "Last status", "Passes", "Reached", "New items"]) {
+    const th = el("th", "", label);
+    th.setAttribute("scope", "col");
+    headRow.append(th);
+  }
+  thead.append(headRow);
+  table.append(thead);
+
+  const tbody = el("tbody");
+  for (const [name, s] of bySource) {
+    const th = el("th", "", name);
+    th.setAttribute("scope", "row");
+    const tr = el("tr");
+    tr.append(
+      th,
+      el("td", "", formatDate(s.last.at)),
+      el("td", "", STATUS_WORD[s.last.status] || s.last.status),
+      el("td", "", String(s.count)),
+      el("td", "", `${s.reached} of ${s.count}`),
+      el("td", "", String(s.newItems)),
+    );
+    tbody.append(tr);
+  }
+  table.append(tbody);
+
+  const scroll = el("div", "table-scroll");
+  scroll.append(table);
+  box.append(scroll);
+}
+
+function renderLog(box, passes) {
+  box.replaceChildren();
+  box.className = "";
+  if (!passes.length) {
+    box.className = "empty";
+    box.textContent = "No passes logged yet.";
+    return;
+  }
+  const list = el("ol", "log");
+  for (const p of passes.slice(0, 100)) {
+    const item = el("li", "log-item");
+    item.dataset.status = p.status;
+    const when = el("time", "", formatDate(p.at));
+    when.dateTime = p.at;
+    const meta = `${(p.ms / 1000).toFixed(1)} s` + (p.note ? `. ${p.note}` : "");
+    item.append(when, el("span", "log-text", describe(p)), el("span", "log-meta", meta));
+    list.append(item);
+  }
+  box.append(list);
+}
+
+async function load() {
+  const boxes = ["ground", "summary", "log"].map((id) => document.getElementById(id));
+  boxes.forEach((b) => { b.className = ""; b.textContent = "Loading…"; });
+  try {
+    const r = await call(OP.PASSES, 0);
+    const count = r.u16();
+    const passes = [];
+    for (let i = 0; i < count; i++) {
+      passes.push({
+        id: r.u32(),
+        at: r.str(),
+        source: r.str(),
+        status: r.str(),
+        newItems: r.u16(),
+        ms: r.u32(),
+        note: r.str(),
+      });
+    }
+    renderGround(boxes[0], passes);
+    renderSummary(boxes[1], passes);
+    renderLog(boxes[2], passes);
+  } catch (e) {
+    boxes.forEach((b) => showError(b, e));
+  }
+}
+
+document.getElementById("refresh").addEventListener("click", load);
+load();
+</script>
+</body>
+</html>

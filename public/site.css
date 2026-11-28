@@ -251,3 +251,39 @@ table.scorecard tbody th { font-weight: 600; }
 @media (prefers-reduced-motion: reduce) {
   .scene.transmit .sat-pulse { animation: none; }
 }
+
+.section-title { font-size: 1.15rem; margin: 2.25rem 0 .75rem; }
+
+.ground { display: grid; }
+.lane { display: grid; gap: .35rem; padding: .6rem 0; border-top: 1px solid var(--line); }
+.lane:first-child { border-top: 0; }
+.lane-name { font-size: .92rem; font-weight: 600; }
+.lane-track {
+  position: relative; height: 1.5rem; border-radius: 6px;
+  background: linear-gradient(to right, var(--line) 1px, transparent 1px) 0 0 / 25% 100% repeat-x, var(--track);
+}
+.lane-track .dot {
+  position: absolute; top: 50%; left: calc(var(--share) * 100%);
+  width: .7rem; height: .7rem; margin: -.35rem 0 0 -.35rem; border-radius: 50%;
+  background: var(--muted);
+}
+.dot[data-status="ok"] { background: var(--bar-confirmed); }
+.dot[data-status="empty"] { background: var(--bar-open); }
+.dot[data-status="failed"] { background: var(--bar-contradicted); }
+.axis-labels {
+  display: flex; justify-content: space-between; margin-top: .4rem;
+  font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+@media (min-width: 40rem) {
+  .lane { grid-template-columns: 11rem minmax(0, 1fr); align-items: center; gap: .75rem; }
+  .axis-labels { margin-left: 11.75rem; }
+}
+
+.log { list-style: none; margin: 0; padding: 0; }
+.log-item { display: grid; gap: .15rem; padding: .7rem 0; border-top: 1px solid var(--line); }
+.log-item:first-child { border-top: 0; }
+.log-item time { font-size: .82rem; color: var(--muted); }
+.log-text { font-weight: 600; }
+.log-meta { font-size: .85rem; color: var(--muted); }
+.log-item[data-status="failed"] .log-text { color: var(--text-contradicted); }
+.log-item[data-status="empty"] .log-text { color: var(--text-open); }
