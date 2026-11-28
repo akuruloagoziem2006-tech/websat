@@ -1,4 +1,4 @@
-const CACHE = "websat-shell-v1";
+const CACHE = "websat-shell-v2";
 const SHELL = [
   "/",
   "/predictions.html",
