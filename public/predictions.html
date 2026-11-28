@@ -47,7 +47,7 @@ async function load() {
     }
 
     const legend = el("div", "legend");
-    [[0, "0"], [1 / 3, "30"], [2 / 3, "60"], [1, "90 days"]].forEach(([at, label]) => {
+    [[0, "0"], [1 / 3, "30"], [2 / 3, "60"], [1, "90"]].forEach(([at, label]) => {
       const tick = el("span", "", label);
       tick.style.setProperty("--at", at);
       legend.append(tick);
