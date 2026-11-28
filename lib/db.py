@@ -141,3 +141,19 @@ def list_comparisons(limit=10):
             (limit,),
         )
         return cur.fetchall()
+
+LEVELS = ("high", "medium", "low")
+STATUSES = ("confirmed", "contradicted", "inconclusive", "open")
+
+def list_scorecard():
+    counts = {lvl: {s: 0 for s in STATUSES} for lvl in LEVELS}
+    with cursor() as cur:
+        cur.execute("SELECT confidence, status, COUNT(*) FROM predictions GROUP BY confidence, status")
+        for conf, status, n in cur.fetchall():
+            lvl = (conf or "").lower()
+            if lvl not in counts:
+                lvl = "low"
+            if status in counts[lvl]:
+                counts[lvl][status] += n
+    overall = {s: sum(counts[l][s] for l in LEVELS) for s in STATUSES}
+    return [("overall", overall)] + [(l, counts[l]) for l in LEVELS]

@@ -1,6 +1,6 @@
 const VERSION = 1;
 const OP_OK = 0x80;
-const OP = { HISTORY: 0x04, PREDICTIONS: 0x05, DUE_SOON: 0x06, COMPARE: 0x07 };
+const OP = { HISTORY: 0x04, PREDICTIONS: 0x05, DUE_SOON: 0x06, COMPARE: 0x07, SCORECARD: 0x08 };
 const WINDOW_SCALE_DAYS = 90;
 const STATUS_COLOR = {
   open: "var(--open)",

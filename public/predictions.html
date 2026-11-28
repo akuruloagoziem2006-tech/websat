@@ -25,10 +25,12 @@
   <h1>Predictions</h1>
   <p class="lede">Each bar shows a prediction's check window on a 90 day scale. The color shows its verdict so far.</p>
   <div class="toolbar"><button id="refresh" type="button">Refresh</button></div>
+  <div id="scorecard"></div>
   <div id="list" aria-live="polite"></div>
 </main>
 </div>
 <script src="/client.js"></script>
+<script src="/scorecard.js"></script>
 <script>
 async function load() {
   const list = document.getElementById("list");
@@ -87,8 +89,9 @@ async function load() {
     showError(list, e);
   }
 }
-document.getElementById("refresh").addEventListener("click", load);
+document.getElementById("refresh").addEventListener("click", () => { load(); loadScorecard(); });
 load();
+loadScorecard();
 </script>
 </body>
 </html>

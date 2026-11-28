@@ -195,3 +195,18 @@ button:active { transform: translateY(1px); }
   color: var(--text-contradicted); padding: 1rem 1.2rem; border-radius: var(--radius);
   background: color-mix(in srgb, var(--bar-contradicted) 12%, transparent);
 }
+
+.scorecard-wrap {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 1.25rem 1.35rem; margin: 0 0 1rem;
+}
+.table-scroll { overflow-x: auto; margin-top: .6rem; }
+table.scorecard { width: 100%; border-collapse: collapse; font-size: .92rem; font-variant-numeric: tabular-nums; }
+table.scorecard caption { text-align: left; color: var(--muted); font-size: .875rem; padding-bottom: .5rem; }
+table.scorecard th, table.scorecard td {
+  padding: .55rem .6rem; border-top: 1px solid var(--line); text-align: right; white-space: nowrap;
+}
+table.scorecard th:first-child, table.scorecard td:first-child { text-align: left; }
+table.scorecard thead th { border-top: 0; color: var(--muted); font-weight: 600; font-size: .85rem; }
+table.scorecard tbody th { font-weight: 600; }
+.scorecard-note { margin: .75rem 0 0; font-size: .875rem; color: var(--muted); }

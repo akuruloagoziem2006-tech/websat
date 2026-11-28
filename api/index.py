@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
 
 from codec import *
 from news import fetch_headlines
-from db import init_schema, record_headlines, list_analyses, list_predictions, list_due_soon, list_comparisons
+from db import init_schema, record_headlines, list_analyses, list_predictions, list_due_soon, list_comparisons, list_scorecard
 from pipeline import run_analysis
 from cycle import daily_cycle
 
@@ -91,6 +91,13 @@ def bin_endpoint():
                      + pack_str(created.strftime("%Y-%m-%d %H:%M UTC"))
                      + pack_str(analysis[:600])
                      + pack_str(later[:1500]))
+        return reply(OP_OK, body)
+
+    if opcode == OP_SCORECARD:
+        rows = list_scorecard()
+        body = struct.pack(">H", len(rows))
+        for name, c in rows:
+            body += pack_str(name) + struct.pack(">IIII", c["confirmed"], c["contradicted"], c["inconclusive"], c["open"])
         return reply(OP_OK, body)
 
     return reply(OP_ERROR, pack_str("unknown opcode"), status=400)
