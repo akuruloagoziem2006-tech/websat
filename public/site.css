@@ -8,6 +8,10 @@
   --track: #e6eaf0;
   --evidence-bg: #eef1f5;
   --accent: #0f766e;
+  --planet: #2f6f8a;
+  --planet-hi: #8fc3d6;
+  --planet-deep: #174a5e;
+  --ring: #5b8ca0;
   --accent-ink: #ffffff;
   --bar-open: #b45309;
   --bar-confirmed: #15803d;
@@ -31,6 +35,10 @@
     --track: #1d2a40;
     --evidence-bg: #1a2538;
     --accent: #2dd4bf;
+    --planet: #3b8aa6;
+    --planet-hi: #9ad6e6;
+    --planet-deep: #123245;
+    --ring: #7fb3c7;
     --accent-ink: #04211d;
     --bar-open: #f59e0b;
     --bar-confirmed: #22c55e;
@@ -80,9 +88,6 @@ header {
   display: inline-flex; align-items: center; gap: .55rem;
   font-weight: 700; font-size: 1.1rem; letter-spacing: -.02em;
   color: var(--ink); text-decoration: none; min-height: 2.75rem;
-}
-.wordmark::before {
-  content: ""; width: .6rem; height: .6rem; border-radius: 50%; background: var(--accent);
 }
 
 nav {
@@ -210,3 +215,39 @@ table.scorecard th:first-child, table.scorecard td:first-child { text-align: lef
 table.scorecard thead th { border-top: 0; color: var(--muted); font-weight: 600; font-size: .85rem; }
 table.scorecard tbody th { font-weight: 600; }
 .scorecard-note { margin: .75rem 0 0; font-size: .875rem; color: var(--muted); }
+
+.planet-mark {
+  position: relative; flex: none; display: inline-block;
+  width: 1.3rem; height: 1.3rem; border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, var(--planet-hi), var(--planet) 58%, var(--planet-deep));
+}
+.planet-mark::after {
+  content: ""; position: absolute; left: -.5rem; right: -.5rem; top: 50%;
+  height: .55rem; margin-top: -.275rem;
+  border: 1.5px solid var(--ring); border-radius: 50%; transform: rotate(-16deg);
+}
+
+.scene {
+  display: block; width: 100%; max-width: 50rem; height: auto;
+  margin: 1.25rem auto 0; overflow: visible;
+}
+.scene .track { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 4 7; }
+.scene .track.inner { stroke-dasharray: 2 6; }
+.scene .stars circle { fill: var(--muted); opacity: .5; }
+.scene .planet-far { fill: var(--planet-deep); opacity: .85; }
+.scene .sat-body { fill: var(--ink); }
+.scene .sat-panel { fill: var(--accent); }
+.scene .sat-link { fill: var(--muted); }
+.scene .sat-lens { fill: var(--surface); }
+.scene .sat-pulse {
+  fill: none; stroke: var(--accent); stroke-width: 2;
+  opacity: 0; transform-box: fill-box; transform-origin: center;
+}
+.scene.transmit .sat-pulse { animation: ping 1.2s ease-out 1 both; }
+@keyframes ping {
+  0% { opacity: .9; transform: scale(.4); }
+  100% { opacity: 0; transform: scale(3.5); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene.transmit .sat-pulse { animation: none; }
+}
