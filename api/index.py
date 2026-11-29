@@ -16,8 +16,6 @@ from api_v1 import bp as api_v1_bp
 from broadcast import run as run_broadcasts
 
 app = Flask(__name__)
-from api_v1 import bp as api_v1_bp
-app.register_blueprint(api_v1_bp)
 app.register_blueprint(api_v1_bp)
 _schema_ready = False
 
