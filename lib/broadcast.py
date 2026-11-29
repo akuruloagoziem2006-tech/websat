@@ -84,7 +84,7 @@ def _deliver(channel, address, token, subject, body):
     except Exception as e:
         return {"ok": False, "error": str(e), "blocked": False, "retry_after": None}
         if code in (200, 201):
-        return {"ok": True, "provider_id": data.get("id")}
+            return {"ok": True, "provider_id": data.get("id")}
     return {
         "ok": False,
         "error": str(data.get("message", f"HTTP {code}"))[:500],
