@@ -1,7 +1,6 @@
 import os
 import struct
 import sys
-from broadcast import run as run_broadcasts
 from pathlib import Path
 
 from flask import Flask, request, Response, jsonify
@@ -13,9 +12,12 @@ from news import fetch_headlines
 from db import init_schema, record_headlines, list_analyses, list_predictions, list_due_soon, list_comparisons, list_scorecard, list_passes
 from pipeline import run_analysis
 from mission import fly_pass
+from api_v1 import bp as api_v1_bp
+from broadcast import run as run_broadcasts
 
 app = Flask(__name__)
 from api_v1 import bp as api_v1_bp
+app.register_blueprint(api_v1_bp)
 app.register_blueprint(api_v1_bp)
 _schema_ready = False
 
@@ -119,8 +121,7 @@ def cron():
     if not secret or request.headers.get("Authorization") != f"Bearer {secret}":
         return jsonify(error="unauthorized"), 401
     try:
-        return jsonify(fly_pass())
-                result = fly_pass()
+        result = fly_pass()
         result["broadcast"] = run_broadcasts()
         return jsonify(result)
     except Exception as e:
@@ -128,3 +129,4 @@ def cron():
 
 if __name__ == "__main__":
     app.run(port=5000)
+
