@@ -1,0 +1,13 @@
+name: daily-run
+
+on:
+  schedule:
+    - cron: '0 14 * * *'
+  workflow_dispatch:
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger WebSat cron
+        run: curl -sS -f https://websat.onrender.com/api/cron -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"
