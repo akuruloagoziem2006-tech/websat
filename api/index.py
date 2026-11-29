@@ -1,6 +1,7 @@
 import os
 import struct
 import sys
+from broadcast import run as run_broadcasts
 from pathlib import Path
 
 from flask import Flask, request, Response, jsonify
@@ -119,6 +120,9 @@ def cron():
         return jsonify(error="unauthorized"), 401
     try:
         return jsonify(fly_pass())
+                result = fly_pass()
+        result["broadcast"] = run_broadcasts()
+        return jsonify(result)
     except Exception as e:
         return jsonify(error=str(e)), 500
 
