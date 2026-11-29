@@ -159,6 +159,9 @@ def add_subscriber():
         )
         subscriber_id = cur.fetchone()[0]
     # The token is not returned here. It's sent to the subscriber in the broadcast's unsubscribe link.
+    if channel == "email":
+        from email_sender import send_confirmation
+        send_confirmation(address)
     return jsonify(data={"id": subscriber_id, "channel": channel}), 201
 
 

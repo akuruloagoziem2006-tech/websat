@@ -24,8 +24,6 @@ def send_email(to, subject, text):
     )
     data = r.json() if r.content else {}
     return r.status_code, {"id": data.get("messageId"), "message": data.get("message")}
-
-
 def send_confirmation(address):
     with cursor() as cur:
         cur.execute(
@@ -35,15 +33,17 @@ def send_confirmation(address):
         )
         row = cur.fetchone()
     if row is None:
+        print(f"confirmation skipped: no active email row for {address}")
         return
     try:
-        send_email(
+        code, data = send_email(
             address,
             "Confirm your WebSat subscription",
             "Confirm your subscription to WebSat's daily analyses:\n\n"
             f"{SITE_URL}/confirm/{row[0]}\n\n"
             "If you didn't ask for this, ignore this email.",
         )
+        print(f"confirmation email status {code}: {data}")
     except Exception as e:
         print(f"confirmation email failed: {e}")
 

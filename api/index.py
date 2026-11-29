@@ -17,6 +17,8 @@ from broadcast import run as run_broadcasts
 
 app = Flask(__name__)
 app.register_blueprint(api_v1_bp)
+from pages import pages_bp
+app.register_blueprint(pages_bp)
 _schema_ready = False
 
 @app.before_request
