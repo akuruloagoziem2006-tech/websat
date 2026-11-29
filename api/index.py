@@ -14,6 +14,8 @@ from pipeline import run_analysis
 from mission import fly_pass
 
 app = Flask(__name__)
+from api_v1 import bp as api_v1_bp
+app.register_blueprint(api_v1_bp)
 _schema_ready = False
 
 @app.before_request
