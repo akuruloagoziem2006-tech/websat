@@ -4,11 +4,10 @@ import time
 import requests
 
 from db import cursor
+from email_sender import send_email, SITE_URL
 
-SITE_URL = "https://websat.onrender.com"
 MAX_ATTEMPTS = 5
 TELEGRAM_LIMIT = 4000
-FAN_OUT_WINDOW = "2 days"  # only analyses this recent go to subscribers
 
 
 def _render(analysis_id, text):
@@ -22,9 +21,6 @@ def _render(analysis_id, text):
 
 
 def queue_new_analyses():
-    """Create a broadcast for every analysis that doesn't have one, and fan it out to
-    Telegram subscribers. Old analyses get a broadcast row but no messages, so a
-    first run doesn't send the whole history."""
     with cursor() as cur:
         cur.execute(
             "SELECT a.id, a.analysis, a.created_at > now() - make_interval(days => 2) "
@@ -48,7 +44,7 @@ def queue_new_analyses():
                 cur.execute(
                     "INSERT INTO outgoing_messages (broadcast_id, subscriber_id) "
                     "SELECT %s, id FROM subscribers "
-                    "WHERE channel = 'telegram' AND confirmed_at IS NOT NULL "
+                    "WHERE channel IN ('telegram', 'email') AND confirmed_at IS NOT NULL "
                     "AND unsubscribed_at IS NULL "
                     "ON CONFLICT (broadcast_id, subscriber_id) DO NOTHING",
                     (broadcast_id,),
@@ -66,8 +62,35 @@ def _send_telegram(chat_id, text):
         json={"chat_id": chat_id, "text": text, "disable_web_page_preview": True},
         timeout=15,
     )
-    data = r.json() if r.content else {}
-    return r.status_code, data
+    return r.status_code, (r.json() if r.content else {})
+
+
+def _deliver(channel, address, token, subject, body):
+    if channel == "telegram":
+        code, data = _send_telegram(address, body)
+        if code == 200 and data.get("ok"):
+            return {"ok": True, "provider_id": str(data["result"]["message_id"])}
+        desc = data.get("description", f"HTTP {code}")
+        return {
+            "ok": False,
+            "error": desc,
+            "blocked": code == 403 or "chat not found" in desc.lower(),
+            "retry_after": data.get("parameters", {}).get("retry_after"),
+        }
+
+    text = f"{body}\n\n---\nUnsubscribe: {SITE_URL}/unsubscribe/{token}"
+    try:
+        code, data = send_email(address, subject, text)
+    except Exception as e:
+        return {"ok": False, "error": str(e), "blocked": False, "retry_after": None}
+        if code in (200, 201):
+        return {"ok": True, "provider_id": data.get("id")}
+    return {
+        "ok": False,
+        "error": str(data.get("message", f"HTTP {code}"))[:500],
+        "blocked": code == 422,  # invalid address: stop mailing it
+        "retry_after": None,
+    }
 
 
 def _mark(outgoing_id, status, attempts, error=None, provider_id=None):
@@ -82,61 +105,47 @@ def _mark(outgoing_id, status, attempts, error=None, provider_id=None):
 
 def _unsubscribe(subscriber_id):
     with cursor() as cur:
-        cur.execute(
-            "UPDATE subscribers SET unsubscribed_at = now() WHERE id = %s",
-            (subscriber_id,),
-        )
+        cur.execute("UPDATE subscribers SET unsubscribed_at = now() WHERE id = %s", (subscriber_id,))
 
 
 def send_pending(limit=50):
     with cursor() as cur:
         cur.execute(
-            "SELECT o.id, o.attempts, o.subscriber_id, s.address, b.body "
+            "SELECT o.id, o.attempts, o.subscriber_id, s.channel, s.address, "
+            "s.unsubscribe_token, b.subject, b.body "
             "FROM outgoing_messages o "
             "JOIN subscribers s ON s.id = o.subscriber_id "
             "JOIN broadcasts b ON b.id = o.broadcast_id "
             "WHERE o.status = 'pending' AND o.attempts < %s "
-            "AND s.channel = 'telegram' AND s.unsubscribed_at IS NULL "
+            "AND s.unsubscribed_at IS NULL "
             "ORDER BY o.id LIMIT %s",
             (MAX_ATTEMPTS, limit),
         )
         rows = cur.fetchall()
 
     stats = {"sent": 0, "failed": 0, "retry": 0}
-    for outgoing_id, attempts, subscriber_id, chat_id, body in rows:
+    for outgoing_id, attempts, subscriber_id, channel, address, token, subject, body in rows:
         attempts += 1
-        status_code, data = _send_telegram(chat_id, body)
-
-        if status_code == 200 and data.get("ok"):
-            _mark(outgoing_id, "sent", attempts, provider_id=str(data["result"]["message_id"]))
+        r = _deliver(channel, address, token, subject, body)
+        if r["ok"]:
+            _mark(outgoing_id, "sent", attempts, provider_id=r.get("provider_id"))
             stats["sent"] += 1
-
-        elif status_code == 429:
-            wait = data.get("parameters", {}).get("retry_after", 5)
-            time.sleep(min(wait, 60))
+        elif r["blocked"]:
+            _unsubscribe(subscriber_id)
+            _mark(outgoing_id, "failed", attempts, error=r["error"])
+            stats["failed"] += 1
+        elif r["retry_after"]:
+            time.sleep(min(r["retry_after"], 60))
             _mark(outgoing_id, "pending", attempts, error="rate limited")
             stats["retry"] += 1
-
-        elif status_code == 403 or "chat not found" in str(data.get("description", "")).lower():
-            # User blocked the bot or deleted the chat: stop messaging them.
-            _unsubscribe(subscriber_id)
-            _mark(outgoing_id, "failed", attempts, error=data.get("description", "blocked"))
-            stats["failed"] += 1
-
         else:
-            error = data.get("description", f"HTTP {status_code}")
             final = attempts >= MAX_ATTEMPTS
-            _mark(outgoing_id, "failed" if final else "pending", attempts, error=error)
+            _mark(outgoing_id, "failed" if final else "pending", attempts, error=r["error"])
             stats["failed" if final else "retry"] += 1
-
-        time.sleep(0.05)  # stay well under Telegram's rate limit
+        time.sleep(0.2)
     return stats
 
 
 def run():
     queued = queue_new_analyses()
     return {"queued": queued, **send_pending()}
-
-
-if __name__ == "__main__":
-    print(run())
