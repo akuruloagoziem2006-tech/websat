@@ -10,4 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Trigger WebSat cron
-        run: curl -sS -f https://websat.onrender.com/api/cron -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"
+        run: curl -sS -f https://websat.onrender.com/api/cron -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"    steps:
+            - name: Trigger WebSat cron
+              run: |
+              curl -sS -f https://websat.onrender.com/api/cron -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"
