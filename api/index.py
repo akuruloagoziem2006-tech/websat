@@ -124,7 +124,7 @@ def cron():
     try:
         result = fly_pass()
         result["broadcast"] = run_broadcasts()
-         result["sky"] = refresh_sky()
+        result["sky"] = refresh_sky()
         return jsonify(result)
     except Exception as e:
         return jsonify(error=str(e)), 500
