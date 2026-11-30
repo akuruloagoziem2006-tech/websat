@@ -168,6 +168,8 @@ def compute_passes():
         lon = float(os.environ["OBSERVER_LON"])
     except KeyError as e:
         raise RuntimeError(f"{e.args[0]} is not set") from None
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            raise RuntimeError(f"observer location out of range: lat={lat}, lon={lon}")
     ts = load.timescale()
     sats = get_satellites(ts)
     if not sats:
