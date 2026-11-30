@@ -14,9 +14,10 @@ from pipeline import run_analysis
 from mission import fly_pass
 from api_v1 import bp as api_v1_bp
 from broadcast import run as run_broadcasts
-
+from sky import sky_bp, refresh_sky
 app = Flask(__name__)
 app.register_blueprint(api_v1_bp)
+app.register_blueprint(sky_bp)
 from pages import pages_bp
 app.register_blueprint(pages_bp)
 _schema_ready = False
@@ -123,6 +124,7 @@ def cron():
     try:
         result = fly_pass()
         result["broadcast"] = run_broadcasts()
+               result["sky"] = refresh_sky()
         return jsonify(result)
     except Exception as e:
         return jsonify(error=str(e)), 500
