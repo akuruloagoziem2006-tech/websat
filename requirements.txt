@@ -3,6 +3,3 @@ requests
 feedparser
 psycopg2-binary
 gunicorn
-skyfield==1.55
-sgp4==2.27
-numpy==2.4.4
