@@ -133,3 +133,13 @@ def telegram_webhook():
         _reply(chat_id, "You're unsubscribed. Send /start to subscribe again.")
     return "", 200
 
+@pages_bp.get("/subscribers")
+def subscriber_count():
+    with cursor() as cur:
+        cur.execute(
+            "SELECT channel, COUNT(*) FILTER (WHERE confirmed_at IS NOT NULL AND unsubscribed_at IS NULL) "
+            "FROM subscribers GROUP BY channel ORDER BY channel"
+        )
+        rows = cur.fetchall()
+    items = "".join(f"<li>{esc(c)}: {n}</li>" for c, n in rows) or "<li>None yet.</li>"
+    return _page("Subscribers", f"<p>Active subscribers:</p><ul>{items}</ul>")

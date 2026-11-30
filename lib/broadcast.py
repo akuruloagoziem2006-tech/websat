@@ -146,6 +146,37 @@ def send_pending(limit=50):
     return stats
 
 
+def delivery_summary(hours=24):
+    with cursor() as cur:
+        cur.execute(
+            "SELECT s.channel, o.status, COUNT(*) FROM outgoing_messages o "
+            "JOIN subscribers s ON s.id = o.subscriber_id "
+            "WHERE o.created_at > now() - make_interval(hours => %s) "
+            "GROUP BY s.channel, o.status ORDER BY s.channel, o.status",
+            (hours,),
+        )
+        rows = cur.fetchall()
+        cur.execute(
+            "SELECT s.channel, o.last_error, COUNT(*) FROM outgoing_messages o "
+            "JOIN subscribers s ON s.id = o.subscriber_id "
+            "WHERE o.status = 'failed' AND o.created_at > now() - make_interval(hours => %s) "
+            "GROUP BY s.channel, o.last_error ORDER BY COUNT(*) DESC LIMIT 5",
+            (hours,),
+        )
+        errors = cur.fetchall()
+    by_channel = {}
+    for channel, status, n in rows:
+        by_channel.setdefault(channel, {})[status] = n
+    return {
+        "last_hours": hours,
+        "by_channel": by_channel,
+        "top_errors": [{"channel": c, "error": e, "count": n} for c, e, n in errors],
+    }
+
+
 def run():
     queued = queue_new_analyses()
-    return {"queued": queued, **send_pending()}
+    result = {"queued": queued, **send_pending()}
+    result["delivery"] = delivery_summary()
+    print(f"broadcast run: {result}")
+    return result
