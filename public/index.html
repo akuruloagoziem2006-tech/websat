@@ -37,34 +37,57 @@
 </div>
 <script src="/render.js"></script>
 <script src="/client.js"></script>
+<section class="subscribe">
+  <h2>Get the daily analysis</h2>
+  <p>Telegram: open the bot and send <code>/start</code>. Email: <a href="/subscribe">subscribe here</a>.</p>
+  <p class="meta" id="counts"></p>
+</section>
 <script>
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = s => new Date(s).toLocaleString(undefined, {dateStyle: "medium", timeStyle: "short"});
+
+async function getJSON(url) {
+  const r = await fetch(url, {cache: "no-store"});
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
 async function load() {
   const list = document.getElementById("list");
+  list.className = "";
   list.textContent = "Loading…";
   try {
-    const r = await call(OP.HISTORY, 20);
-    const count = r.u16();
+    const [analyses, preds, subs] = await Promise.all([
+      getJSON("/api/v1/analyses?limit=20"),
+      getJSON("/api/v1/predictions?limit=100"),
+      fetch("/subscribers").then(r => r.text()).catch(() => ""),
+    ]);
+    const byAnalysis = {};
+    for (const p of preds.data) (byAnalysis[p.analysis_id] ||= []).push(p);
+
     list.replaceChildren();
-    list.className = "";
-    if (!count) {
+    if (!analyses.data.length) {
       list.className = "empty";
       list.textContent = "No analyses yet. The daily run at 14:00 UTC adds the first one.";
-      return;
     }
-    for (let i = 0; i < count; i++) {
-      const id = r.u32();
-      const created = r.str();
-      const text = r.str();
-      const entry = el("article", "entry");
-      const stamp = el("div", "stamp");
-      stamp.append(el("span", "", `Analysis ${id}`), el("span", "", formatDate(created)));
-      const body = el("div", "body");
-      renderText(body, text);
-      entry.append(stamp, body);
-      list.append(entry);
+    for (const a of analyses.data) {
+      const items = (byAnalysis[a.id] || []).map(p =>
+        `<li><strong>${esc(p.trend)}</strong> <span class="meta">(${esc(p.confidence)}, ${esc(p.status)})</span><br>${esc(p.forecast)}</li>`
+      ).join("");
+      const article = document.createElement("article");
+      article.className = "entry";
+      article.innerHTML =
+        `<div class="stamp"><span>Analysis ${esc(a.id)}</span><span>${esc(fmt(a.created_at))}</span></div>` +
+        `<div class="body" style="white-space:pre-wrap">${esc(a.analysis.slice(0, 600))}${a.analysis.length > 600 ? "…" : ""}</div>` +
+        (items ? `<ul>${items}</ul>` : "") +
+        `<p><a href="/analyses/${esc(a.id)}">Read the full analysis</a></p>`;
+      list.append(article);
     }
+    const m = subs.match(/Active subscribers:[\s\S]*?<\/ul>/);
+    if (m) document.getElementById("counts").textContent = "Subscribers: " + m[0].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").replace("Active subscribers:", "").trim();
   } catch (e) {
-    showError(list, e);
+    list.className = "empty";
+    list.textContent = "Couldn't load analyses: " + e.message;
   }
 }
 document.getElementById("refresh").addEventListener("click", load);
