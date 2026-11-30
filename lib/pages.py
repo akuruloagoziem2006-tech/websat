@@ -143,3 +143,37 @@ def subscriber_count():
         rows = cur.fetchall()
     items = "".join(f"<li>{esc(c)}: {n}</li>" for c, n in rows) or "<li>None yet.</li>"
     return _page("Subscribers", f"<p>Active subscribers:</p><ul>{items}</ul>")
+SUBSCRIBE_FORM = """
+<form method=post action='/subscribe'>
+<label>Email<br><input type=email name=email required maxlength=254 style='width:100%;max-width:360px;padding:.6rem;font-size:1rem'></label>
+<p style='position:absolute;left:-10000px' aria-hidden=true><label>Leave this empty<input name=website tabindex=-1 autocomplete=off></label></p>
+<p><button type=submit>Subscribe</button></p>
+</form>
+<p class=meta>You'll get a confirmation email. Click the link in it to finish subscribing. You can unsubscribe any time from the email footer.</p>
+"""
+
+@pages_bp.get("/subscribe")
+def subscribe_form():
+    return _page("Subscribe to WebSat", "<p>Get each daily analysis by email.</p>" + SUBSCRIBE_FORM)
+
+@pages_bp.post("/subscribe")
+def subscribe_submit():
+    import re
+    from email_sender import send_confirmation
+    email = (request.form.get("email") or "").strip().lower()
+    if request.form.get("website"):  # honeypot: bots fill in this hidden field
+        return _page("Subscribe to WebSat", "<p>Thanks. Check your inbox to confirm.</p>")
+    if len(email) > 254 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        return _page("Subscribe to WebSat", "<p>That doesn't look like a valid email address.</p>" + SUBSCRIBE_FORM), 400
+    with cursor() as cur:
+        cur.execute(
+            "INSERT INTO subscribers (channel, address, unsubscribe_token) "
+            "VALUES ('email', %s, %s) "
+            "ON CONFLICT (channel, address) DO UPDATE SET unsubscribed_at = NULL "
+            "RETURNING confirmed_at IS NOT NULL",
+            (email, secrets.token_urlsafe(32)),
+        )
+        already_confirmed = cur.fetchone()[0]
+    if not already_confirmed:
+        send_confirmation(email)
+    return _page("Subscribe to WebSat", "<p>Thanks. Check your inbox for a confirmation link.</p>")
